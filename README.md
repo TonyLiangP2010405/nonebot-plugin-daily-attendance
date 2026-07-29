@@ -10,7 +10,7 @@
 - **搞怪黄历** —— 每日宜忌事项，趣味十足
 - **时间问候** —— 根据当前时间智能问候
 - **特殊日期** —— 支持特定日期自定义运势、一言、黄历、经验加成
-- **美观渲染** —— 基于 HTML 模板的精美图片展示（nonebot-plugin-htmlrender）
+- **美观渲染** —— 基于 Skia 原生绘制的精美图片卡片（无需 Chromium，轻量部署）
 - **自动清理** —— 快照数据每日 00:00 自动清理，60 天未签到用户数据自动归档
 
 ## 安装
@@ -33,11 +33,7 @@ pip install nonebot-plugin-daily-attendance
 poetry add nonebot-plugin-daily-attendance
 ```
 
-图片渲染依赖 Playwright，首次使用需要安装浏览器：
-
-```bash
-playwright install chromium
-```
+图片渲染使用 Skia 原生绘制（skia-python + Pillow），**无需安装 Chromium / Playwright**，适合低配云服务器。绘图会自动搜索系统中文字体（Windows 微软雅黑、Linux Noto Sans CJK、macOS 苹方），也可通过配置指定。
 
 ## 配置
 
@@ -46,6 +42,9 @@ playwright install chromium
 ```env
 # 用户数据存储目录（默认为插件包内 data/ 目录）
 DAILY_ATTENDANCE_DATA_DIR=/path/to/data
+
+# 绘图字体文件路径，多个用分号分隔（留空自动搜索系统字体）
+DAILY_ATTENDANCE_FONT=C:/Windows/Fonts/msyh.ttc
 ```
 
 其他业务数据配置位于插件包 `config_data/` 目录下的 JSON 文件：

@@ -35,12 +35,7 @@ from .hitokoto import (  # noqa: E402
     get_special_date_config,
     load_hitokoto_backup,
 )
-from .render import (  # noqa: E402
-    ATTENDANCE_SPECIAL_TEMPLATE,
-    ATTENDANCE_TEMPLATE,
-    generate_image,
-    render_template,
-)
+from .render import generate_image, init_font_config  # noqa: E402
 from .utils import (  # noqa: E402
     calculate_level,
     generate_normal_fortune,
@@ -76,6 +71,7 @@ __plugin_meta__ = PluginMetadata(
 driver = get_driver()
 plugin_config = get_plugin_config(Config)
 data_manager.init_data_dir(plugin_config.daily_attendance_data_dir)
+init_font_config(plugin_config.daily_attendance_font)
 
 from nonebot.adapters.onebot.v11 import (  # noqa: E402
     Bot,
@@ -166,12 +162,11 @@ async def generate_fortune_image(snapshot_data: dict, user_id, date_str: str) ->
     month_day = date_str[5:]  # YYYY-MM-DD -> MM-DD
     is_special = await get_special_date_config(month_day) is not None
 
-    template_path = ATTENDANCE_SPECIAL_TEMPLATE if is_special else ATTENDANCE_TEMPLATE
-
     html_data = {**snapshot_data, "greeting": get_time_greeting()}
-    html = render_template(template_path, html_data)
 
-    return await generate_image(html, user_id, f"{date_str}_{int(time.time() * 1000)}")
+    return await generate_image(
+        html_data, user_id, f"{date_str}_{int(time.time() * 1000)}", is_special
+    )
 
 
 async def get_user_name(bot: Bot, event: MessageEvent, user_id) -> str:
