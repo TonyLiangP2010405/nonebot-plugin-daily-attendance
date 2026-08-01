@@ -1,6 +1,7 @@
 """Skia 渲染冒烟测试（不依赖网络，背景图与头像走占位路径）"""
 
-from nonebot_plugin_daily_attendance.render import _draw_card
+from nonebot_plugin_daily_attendance.render import _run_worker
+from nonebot_plugin_daily_attendance.render_worker import _draw_card
 
 SAMPLE_DATA = {
     "fortune": 63,
@@ -43,3 +44,31 @@ def test_draw_card_long_text_truncation():
     }
     png = _draw_card(data, None, None, is_special=False)
     assert png[:4] == b"\x89PNG"
+
+
+def _make_payload(**overrides):
+    payload = {
+        "data": SAMPLE_DATA,
+        "is_special": False,
+        "font_config": "",
+        "bg": None,
+        "avatar": None,
+    }
+    payload.update(overrides)
+    return payload
+
+
+def test_worker_subprocess_roundtrip():
+    """渲染子进程端到端：stdin 载荷 → stdout PNG"""
+    png = _run_worker(_make_payload(), "test/roundtrip")
+    assert png is not None
+    assert png[:4] == b"\x89PNG"
+    assert len(png) > 10_000
+
+
+def test_worker_failure_returns_none(monkeypatch, tmp_path):
+    """子进程异常退出（含原生崩溃场景）时主进程拿到 None 而不是被带走"""
+    import nonebot_plugin_daily_attendance.render as render_module
+
+    monkeypatch.setattr(render_module, "_WORKER_PATH", tmp_path / "not_exists.py")
+    assert _run_worker(_make_payload(), "test/missing-worker") is None
