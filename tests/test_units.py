@@ -75,11 +75,11 @@ class TestFortuneDescription:
 
 
 class TestAlmanac:
-    def test_matches_js(self):
+    def test_matches_expanded_copy_pool(self):
         almanac = get_almanac("123456", "2024-01-01")
         assert almanac == {
-            "good": "AI绘画——生成一张惊为天人的神图",
-            "bad": "玩原神——小保底又歪了刻晴",
+            "good": "拧瓶盖——轻松拧开，毫不费力",
+            "bad": "肝活动——爆肝到最后还是差一点",
         }
 
     def test_deterministic(self):
