@@ -8,7 +8,7 @@ from typing import Optional
 
 from nonebot import get_driver, get_plugin_config, on_regex, require
 from nonebot.log import logger
-from nonebot.plugin import PluginMetadata
+from nonebot.plugin import PluginMetadata, get_plugin_by_module_name
 
 require("nonebot_plugin_apscheduler")
 
@@ -194,6 +194,30 @@ def _sender_name(event: MessageEvent) -> str:
     return event.sender.card or event.sender.nickname or f"用户{event.user_id}"
 
 
+async def _apply_mantou_affection(snapshot_data: dict, event: MessageEvent) -> dict:
+    """按当前好感度改写运势短句；好感插件未加载时保持原样。"""
+    if not isinstance(event, GroupMessageEvent):
+        return snapshot_data
+    if get_plugin_by_module_name("nonebot_plugin_mantou_affection") is None:
+        return snapshot_data
+    try:
+        from nonebot_plugin_mantou_affection import get_affection_response
+
+        response = await get_affection_response(
+            "daily_attendance.fortune",
+            event.group_id,
+            event.user_id,
+            seed=date.today().isoformat(),
+        )
+    except Exception as error:
+        logger.debug(f"[daily-attendance] 读取馒头好感度失败: {error}")
+        return snapshot_data
+
+    if not response.text:
+        return snapshot_data
+    return {**snapshot_data, "fortuneDesc": response.text}
+
+
 # ============ 命令注册 ============
 
 fortune_matcher = on_regex(r"^#?(今日运势|jrys|孑然一身)$", priority=10, block=True)
@@ -262,7 +286,8 @@ async def handle_fortune(bot: Bot, event: MessageEvent):
     await save_user_data(user_id, user_data)
 
     # 生成并发送图片
-    image = await generate_fortune_image(snapshot_data, user_id, today)
+    view_data = await _apply_mantou_affection(snapshot_data, event)
+    image = await generate_fortune_image(view_data, user_id, today)
     if image:
         await fortune_matcher.finish(MessageSegment.image(image))
     else:
@@ -286,7 +311,8 @@ async def _send_fortune_view(bot: Bot, event: MessageEvent) -> None:
     snapshot_data["hitokotoAuthor"] = quote["author"]
 
     # 生成并发送图片
-    image = await generate_fortune_image(snapshot_data, user_id, today)
+    view_data = await _apply_mantou_affection(snapshot_data, event)
+    image = await generate_fortune_image(view_data, user_id, today)
     if image:
         await fortune_matcher.finish(MessageSegment.image(image))
     else:
