@@ -72,13 +72,6 @@ DAILY_ATTENDANCE_FONT=C:/Windows/Fonts/msyh.ttc
 
 所有指令的 `#` 前缀均可省略。
 
-### 馒头好感度联动（可选）
-
-同时加载 `nonebot-plugin-mantou-affection` 后，群聊运势卡会读取发起者在当前群的馒头好感度。
-运势短句会随关系阶段逐步变得更熟悉、亲近和暧昧；运势数值、签到经验及每日快照规则不变。
-文案由好感插件文案库的 `daily_attendance.fortune` 场景提供，同一用户当天稳定；该联动是软依赖，
-未加载好感度插件时会保持原有文案。
-
 ## 示例
 
 用户：#今日运势

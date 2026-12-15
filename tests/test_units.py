@@ -68,10 +68,10 @@ class TestLevel:
 
 
 class TestFortuneDescription:
-    def test_matches_js(self):
-        assert get_fortune_description(0) == "喝凉水都塞牙"
-        assert get_fortune_description(50) == "偶尔能捡到硬币"
-        assert get_fortune_description(100) == "天选之人，欧皇附体"
+    def test_matches_copy_pool(self):
+        assert get_fortune_description(0) == "开局先中过期攻略"
+        assert get_fortune_description(50) == "焚诀一开，效率翻倍"
+        assert get_fortune_description(100) == "五冠王附体，大出货"
 
 
 class TestAlmanac:

@@ -8,7 +8,7 @@ from typing import Optional
 
 from nonebot import get_driver, get_plugin_config, on_regex, require
 from nonebot.log import logger
-from nonebot.plugin import PluginMetadata, get_plugin_by_module_name
+from nonebot.plugin import PluginMetadata
 
 require("nonebot_plugin_apscheduler")
 
@@ -52,15 +52,15 @@ except PackageNotFoundError:
 
 __plugin_meta__ = PluginMetadata(
     name="每日运势",
-    description="每日运势签到插件：运势生成、等级系统、随机一言、搞怪黄历",
+    description="每日签收专属运势，累积经验解锁称号，还有随机一言与搞怪黄历",
     usage=(
-        "#今日运势 / #jrys —— 获取今日运势\n"
-        "#运势统计 / #ystj —— 查看个人统计信息\n"
-        "#运势数据 / #yssj —— 查询当前群聊今日签到情况\n"
-        "#运势总数据 / #yszsj —— 查询总的今日签到情况\n"
+        "#今日运势 / #jrys —— 签收今日运势并领取经验\n"
+        "#运势统计 / #ystj —— 查看我的等级与签到档案\n"
+        "#运势数据 / #yssj —— 查看本群今日运势速览\n"
+        "#运势总数据 / #yszsj —— 查看全服今日运势速览\n"
         "#运势排行榜 / #ysphb —— 查看全局运势排行榜\n"
-        "#一言统计 / #yytj —— 查看备用一言库统计信息\n"
-        "#运势帮助 / #ysbz —— 查看帮助"
+        "#一言统计 / #yytj —— 查看备用一言库数量\n"
+        "#运势帮助 / #ysbz —— 查看完整玩法说明"
     ),
     type="application",
     homepage="https://github.com/TonyLiangP2010405/nonebot-plugin-daily-attendance",
@@ -194,30 +194,6 @@ def _sender_name(event: MessageEvent) -> str:
     return event.sender.card or event.sender.nickname or f"用户{event.user_id}"
 
 
-async def _apply_mantou_affection(snapshot_data: dict, event: MessageEvent) -> dict:
-    """按当前好感度改写运势短句；好感插件未加载时保持原样。"""
-    if not isinstance(event, GroupMessageEvent):
-        return snapshot_data
-    if get_plugin_by_module_name("nonebot_plugin_mantou_affection") is None:
-        return snapshot_data
-    try:
-        from nonebot_plugin_mantou_affection import get_affection_response
-
-        response = await get_affection_response(
-            "daily_attendance.fortune",
-            event.group_id,
-            event.user_id,
-            seed=date.today().isoformat(),
-        )
-    except Exception as error:
-        logger.debug(f"[daily-attendance] 读取馒头好感度失败: {error}")
-        return snapshot_data
-
-    if not response.text:
-        return snapshot_data
-    return {**snapshot_data, "fortuneDesc": response.text}
-
-
 # ============ 命令注册 ============
 
 fortune_matcher = on_regex(r"^#?(今日运势|jrys|孑然一身)$", priority=10, block=True)
@@ -286,12 +262,11 @@ async def handle_fortune(bot: Bot, event: MessageEvent):
     await save_user_data(user_id, user_data)
 
     # 生成并发送图片
-    view_data = await _apply_mantou_affection(snapshot_data, event)
-    image = await generate_fortune_image(view_data, user_id, today)
+    image = await generate_fortune_image(snapshot_data, user_id, today)
     if image:
         await fortune_matcher.finish(MessageSegment.image(image))
     else:
-        await fortune_matcher.finish("图片生成失败，请稍后再试")
+        await fortune_matcher.finish("今天的运势卡暂时没画出来，稍后再试一次吧")
 
 
 async def _send_fortune_view(bot: Bot, event: MessageEvent) -> None:
@@ -300,7 +275,7 @@ async def _send_fortune_view(bot: Bot, event: MessageEvent) -> None:
     today = date.today().isoformat()
     snapshot_data = await get_sign_snapshot(user_id, today)
     if not snapshot_data:
-        await fortune_matcher.finish("你今天还没有签到，请先签到！")
+        await fortune_matcher.finish("今天还没签收运势，发送「今日运势」领取吧")
         return
 
     # 获取一言（特殊日期优先）
@@ -311,12 +286,11 @@ async def _send_fortune_view(bot: Bot, event: MessageEvent) -> None:
     snapshot_data["hitokotoAuthor"] = quote["author"]
 
     # 生成并发送图片
-    view_data = await _apply_mantou_affection(snapshot_data, event)
-    image = await generate_fortune_image(view_data, user_id, today)
+    image = await generate_fortune_image(snapshot_data, user_id, today)
     if image:
         await fortune_matcher.finish(MessageSegment.image(image))
     else:
-        await fortune_matcher.finish("图片生成失败，请稍后再试")
+        await fortune_matcher.finish("今天的运势卡暂时没画出来，稍后再试一次吧")
 
 
 @stats_matcher.handle()
@@ -328,13 +302,13 @@ async def handle_stats(bot: Bot, event: MessageEvent):
     next_exp = get_next_level_exp(user_data.get("exp", 0))
     progress = _progress_percent(user_data.get("exp", 0), level["exp"], next_exp)
     stats_text = (
-        f"📊 个人统计信息\n\n"
+        f"📊 我的运势档案\n\n"
         f"👤 用户：{_sender_name(event)}\n"
         f"🏆 等级：{level['name']} ({level['level']}级)\n"
         f"📈 经验：{user_data.get('exp', 0)}/{next_exp} ({progress})\n"
         f"📅 签到天数：{user_data.get('signDays', 0)}天\n"
         f"🕐 最后签到：{user_data.get('lastSign') or '从未签到'}\n\n"
-        f"💡 提示：发送 今日运势 或 jrys 获取今日运势"
+        f"💡 发送「今日运势」或「jrys」，签收今天的好运"
     )
     await stats_matcher.finish(stats_text)
 
@@ -368,10 +342,10 @@ async def handle_group_today_stats(bot: Bot, event: MessageEvent):
 
     if not group_snapshots:
         await group_today_matcher.finish(
-            f"📊 {group_info}今日签到情况\n\n"
+            f"📊 {group_info} · 今日运势速览\n\n"
             f"📅 日期：{date_text}\n\n"
-            f"❌ 今日暂无签到数据\n\n"
-            f"💡 提示：发送 今日运势 或 jrys 进行签到"
+            f"🌤️ 今天还没有人签收运势，来当第一位吧\n\n"
+            f"💡 发送「今日运势」或「jrys」，领取今日好运"
         )
         return
 
@@ -380,13 +354,13 @@ async def handle_group_today_stats(bot: Bot, event: MessageEvent):
     avg_fortune = round(sum(fortunes) / len(group_snapshots))
 
     stats_text = (
-        f"📊 {group_info} - 今日签到情况\n"
+        f"📊 {group_info} · 今日运势速览\n"
         f"📅 日期：{date_text}\n"
         f"👥 签到人数：{len(group_snapshots)}人\n"
         f"📈 平均运势：{avg_fortune}分\n"
         f"🔝 最高运势：{max(fortunes)}分\n"
         f"🔻 最低运势：{min(fortunes)}分\n"
-        f"\n💡 提示：发送 今日运势 或 jrys 进行签到"
+        f"\n💡 发送「今日运势」或「jrys」，领取今日好运"
     )
     await group_today_matcher.finish(stats_text)
 
@@ -413,10 +387,10 @@ async def handle_all_today_stats(bot: Bot, event: MessageEvent):
 
     if not snapshots:
         await all_today_matcher.finish(
-            f"📊 今日总签到数据\n\n"
+            f"📊 全服今日运势速览\n\n"
             f"📅 日期：{_chinese_date()}\n\n"
-            f"❌ 今日暂无签到数据\n\n"
-            f"💡 提示：发送 今日运势 或 jrys 进行签到"
+            f"🌤️ 今天还没有人签收运势，先来打响第一签吧\n\n"
+            f"💡 发送「今日运势」或「jrys」，领取今日好运"
         )
         return
 
@@ -427,7 +401,7 @@ async def handle_all_today_stats(bot: Bot, event: MessageEvent):
     avg_exp_gain = round(sum(exp_gains) / len(snapshots))
 
     stats_text = (
-        f"📊 今日总签到数据\n"
+        f"📊 全服今日运势速览\n"
         f"📅 日期：{_chinese_date()}\n"
         f"━━━━━━━━━━━━━━━━\n"
         f"👥 签到人数：{len(snapshots)}人\n"
@@ -436,7 +410,7 @@ async def handle_all_today_stats(bot: Bot, event: MessageEvent):
         f"🔻 最低运势：{min(fortunes)}分\n"
         f"━━━━━━━━━━━━━━━━\n"
         f"💎 平均获得经验：{avg_exp_gain}点\n"
-        f"\n💡 提示：发送 今日运势 或 jrys 进行签到"
+        f"\n💡 发送「今日运势」或「jrys」，领取今日好运"
     )
     await all_today_matcher.finish(stats_text)
 
@@ -448,7 +422,9 @@ async def handle_ranking(bot: Bot, event: MessageEvent):
 
     if not all_user_data:
         await ranking_matcher.finish(
-            "📊 运势排行榜\n\n❌ 暂无排行榜数据\n\n💡 提示：发送 今日运势 或 jrys 进行签到"
+            "📊 全局运势排行榜\n\n"
+            "🌱 排行榜还空着，签收今日运势来抢占第一名吧\n\n"
+            "💡 发送「今日运势」或「jrys」，领取今日好运"
         )
         return
 
@@ -482,7 +458,7 @@ async def handle_ranking(bot: Bot, event: MessageEvent):
     # 只显示前10名
     top_users = sorted_users[:10]
 
-    ranking_content = "📊 运势排行榜（全局）\n━━━━━━━━━━━━━━━━"
+    ranking_content = "📊 全局运势排行榜\n━━━━━━━━━━━━━━━━"
 
     for i, user in enumerate(top_users):
         rank = i + 1
@@ -515,7 +491,7 @@ async def handle_ranking(bot: Bot, event: MessageEvent):
         )
 
     ranking_content += "\n━━━━━━━━━━━━━━━━"
-    ranking_content += "\n💡 提示：发送 今日运势 或 jrys 进行签到"
+    ranking_content += "\n💡 发送「今日运势」或「jrys」，用今日好运往前冲"
 
     # 群聊中尝试发送合并转发消息，失败则回退为普通文本
     if isinstance(event, GroupMessageEvent):
@@ -544,11 +520,11 @@ async def handle_hitokoto_stats(bot: Bot, event: MessageEvent):
         count = len(backup_list)
 
         stats_text = (
-            "📊 一言统计信息\n"
+            "📊 备用一言库\n"
             "━━━━━━━━━━━━━━━━\n"
-            f"📝 备用一言库总数：{count} 条\n"
+            f"📚 已收录：{count} 条\n"
             "━━━━━━━━━━━━━━━━\n"
-            "💡 提示：发送 #今日运势 或 #jrys 进行签到"
+            "💡 发送「今日运势」，签收每天的新鲜好运"
         )
         await hitokoto_stats_matcher.finish(stats_text)
     except Exception as error:
@@ -560,29 +536,33 @@ async def handle_hitokoto_stats(bot: Bot, event: MessageEvent):
 async def handle_help(bot: Bot, event: MessageEvent):
     """获取帮助信息"""
     help_text = """━━━━━
-【每日运势插件帮助】
+【每日运势 · 使用指南】
 ━━━━━
 
-【基础功能】
+【今日签收】
 #今日运势 / #jrys / #孑然一身
-  获取今日运势和签到
+  签收今日运势，领取经验与专属卡片
 
+【个人档案】
 #运势统计 / #ystj
-  查看个人统计信息
+  查看等级、经验与签到记录
 
+【今日战报】
 #运势数据 / #yssj
-  查询当前群聊今日签到情况
+  查看本群今日运势速览
 
 #运势总数据 / #yszsj
-  查询总的今日签到情况（仅当日数据）
+  查看全服今日运势速览
 
+【趣味排行】
 #运势排行榜 / #ysphb
-  查看全局运势排行榜
-
-#运势帮助 / #ysbz
-  查看本帮助
+  查看全局经验与签到排行
 
 #一言统计 / #yytj
-  查看备用一言库统计信息"""
+  查看备用一言库收录数量
+
+【其他】
+#运势帮助 / #ysbz
+  查看这份使用指南"""
 
     await help_matcher.finish(help_text)

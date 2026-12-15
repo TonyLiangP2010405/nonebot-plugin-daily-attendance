@@ -54,6 +54,7 @@ def test_special_dates_are_valid_and_unique():
     dates = [item["date"] for item in special_dates]
     assert len(special_dates) >= 60
     assert len(set(dates)) == len(dates)
+    assert "12-15" in dates
     assert all(datetime.strptime(f"2000-{value}", "%Y-%m-%d") for value in dates)
     assert all(
         item["almanac"]["good"]
